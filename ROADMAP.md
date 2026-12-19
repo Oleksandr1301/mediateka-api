@@ -1,0 +1,3 @@
+- todo: Document all API endpoints for developers in `docs/openapi.yaml` using OpenAPI, provide a Swagger UI page for all endpoints, and update the documentation whenever an endpoint changes.
+- todo: Allow users to sort the media list by rating.
+- todo: Allow users to filter the media list by type (books, movies, series, or games).
