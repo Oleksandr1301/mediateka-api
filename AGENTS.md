@@ -7,6 +7,7 @@ Local Express API for private media lists. Node.js 24 runs TypeScript directly. 
 Read [`PRD.md`](PRD.md) before changing user-visible behavior, reviewing data isolation, or deciding whether a request is in scope.
 
 Read [`ROADMAP.md`](ROADMAP.md) before choosing the next task or reviewing priorities.
+Read the relevant feature specification in `specs/` before planning, implementing, or reviewing a feature.
 
 ## Request handling
 
