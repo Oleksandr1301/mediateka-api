@@ -1,6 +1,6 @@
 # mediateka-api
 
-A REST API to keep a personal list of books, movies, series and games. Each user has their own list. Each item has a title, a type, a status, a rating and a completion date. There is no frontend: use `curl` or any HTTP client.
+A REST API to keep a personal list of books, movies, series and games. Each user has their own list. Each item has a title, a type, a status, a rating and a completion date. The project has no separate client application. Use [Swagger UI](#api-documentation) for interactive API documentation, or send requests with `curl` or another HTTP client.
 
 Stack: Node.js 24, Express 5, Prisma 7 with SQLite, Zod 4.
 
@@ -42,6 +42,17 @@ Stack: Node.js 24, Express 5, Prisma 7 with SQLite, Zod 4.
 | `demo@example.com` | `password123` |
 
 The demo user has 44 media items.
+
+## API Documentation
+
+With the API running, open [Swagger UI](http://localhost:3000/docs). If the server is stopped, start it with `npm run dev`. [Download the OpenAPI specification](http://localhost:3000/docs/openapi.yaml) or open `docs/openapi.yaml` in the repository. If you changed `PORT`, use that port for both links.
+
+1. Expand `POST /auth/login` and click **Try it out**.
+2. Keep the prefilled demo credentials and click **Execute**.
+3. Expand `GET /auth/me` and click **Try it out → Execute**. A successful response returns `200` with the demo user's `id` and `email`. The browser sends the session cookie automatically.
+4. Use `GET /media` to view the list, then `POST /auth/logout` to sign out.
+
+**Warning:** Requests executed through Swagger UI modify the local database. Changes are persistent, and deleted records cannot be recovered.
 
 ## Try it with curl
 

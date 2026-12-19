@@ -2,6 +2,7 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import { pinoHttp } from "pino-http";
 import { authRouter } from "./auth/auth.router.ts";
+import { docsRouter } from "./docs/docs.router.ts";
 import { logger } from "./logger.ts";
 import { mediaRouter } from "./media/media.router.ts";
 import { errorHandler } from "./middleware/error-handler.ts";
@@ -26,6 +27,7 @@ app.use(
 app.use(express.json());
 app.use(cookieParser());
 
+app.use("/docs", docsRouter);
 app.use("/auth", authRouter);
 app.use("/media", mediaRouter);
 

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mediateka API Documentation</title>
+    <link rel="icon" href="/docs/favicon-32x32.png" />
+    <link rel="stylesheet" href="/docs/swagger-ui.css" />
+    <style>
+      .swagger-ui .info blockquote {
+        margin: 1rem 0;
+        padding: 0.25rem 1rem;
+        border-left: 4px solid #b45309;
+        background: #fff4d6;
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="swagger-ui"></div>
+    <script src="/docs/swagger-ui-bundle.js"></script>
+    <script>
+      SwaggerUIBundle({
+        dom_id: "#swagger-ui",
+        url: "/docs/openapi.yaml",
+        validatorUrl: null,
+        docExpansion: "list",
+      });
+    </script>
+  </body>
+</html>

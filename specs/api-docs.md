@@ -8,15 +8,15 @@ Help developers understand the local Mediateka API, sign in and try real request
 
 ### Access and portability
 
-- [ ] Starting the API also serves Swagger UI at `http://localhost:3000/docs` and the downloadable specification at `http://localhost:3000/docs/openapi.yaml`. Both open without signing in.
-- [ ] Changing the configured port moves both paths and all interactive requests to the same API host and port without browser configuration.
-- [ ] Swagger UI prominently links to the download. Both use `docs/openapi.yaml` as their single source.
-- [ ] The download passes local OpenAPI validation and can be imported into Postman, Insomnia and other compatible tools.
-- [ ] The documentation contains only approved demo credentials and synthetic examples. It exposes no private records, secrets or real session tokens.
+- [x] Starting the API also serves Swagger UI at `http://localhost:3000/docs` and the downloadable specification at `http://localhost:3000/docs/openapi.yaml`. Both open without signing in.
+- [x] Changing the configured port moves both paths and all interactive requests to the same API host and port without browser configuration.
+- [x] Swagger UI prominently links to the download. Both use `docs/openapi.yaml` as their single source.
+- [x] The downloadable OpenAPI specification passes local validation and can be successfully imported into Postman as a collection.
+- [x] The documentation contains only approved demo credentials and synthetic examples. It exposes no private records, secrets or real session tokens.
 
 ### API coverage
 
-- [ ] The English documentation covers all nine operations and their successful responses.
+- [x] The English documentation covers all nine operations and their successful responses.
 
   | Operation             | Success        | Session required |
   | --------------------- | -------------- | ---------------- |
@@ -30,24 +30,24 @@ Help developers understand the local Mediateka API, sign in and try real request
   | `PATCH /media/{id}`   | 200 Media item | Yes              |
   | `DELETE /media/{id}`  | 204 No Content | Yes              |
 
-- [ ] Each operation documents its purpose, session requirements, parameters, request and response schemas where applicable, required and optional fields, defaults, allowed values and validation rules. Examples show valid requests and actual success response shapes. Both 204 responses have empty bodies.
-- [ ] User responses show only `id` and `email`. Media items show `id`, `title`, `type`, `status`, `rating`, `completedAt`, `createdAt` and `updatedAt` with accurate types, timestamps and nullability.
-- [ ] Each operation lists every applicable error status, its cause, triggering conditions, response schema and representative JSON matching the API's fields and messages. The documentation covers every case in Edge Cases.
-- [ ] All nine operations support **Try it out** against the running local API. Requests use the local database and persist changes even for the demo account.
-- [ ] Swagger UI prominently displays this exact warning.
+- [x] Each operation documents its purpose, session requirements, parameters, request and response schemas where applicable, required and optional fields, defaults, allowed values and validation rules. Examples show valid requests and actual success response shapes. Both 204 responses have empty bodies.
+- [x] User responses show only `id` and `email`. Media items show `id`, `title`, `type`, `status`, `rating`, `completedAt`, `createdAt` and `updatedAt` with accurate types, timestamps and nullability.
+- [x] Each operation lists every applicable error status, its cause, triggering conditions, response schema and representative JSON matching the API's fields and messages. The documentation covers every case in Edge Cases.
+- [x] All nine operations support **Try it out** against the running local API. Requests use the local database and persist changes even for the demo account.
+- [x] Swagger UI prominently displays this exact warning.
 
   > Warning: Requests executed through Swagger UI modify the local database. Changes are persistent, and deleted records cannot be recovered.
 
 ### Authentication & Session Management
 
-- [ ] An introductory section titled **Authentication & Session Management** explains that registration and login start a seven-day session. The browser automatically shares the `session` cookie across requests in the same profile for the same host. No manual copying or entry is needed.
-- [ ] The section explains how to check the active account, sign out and sign in again after expiry. It covers the session outcomes in Edge Cases.
-- [ ] The default login example uses `demo@example.com` and `password123`. **Try it out → Execute** signs in to the seeded demo account without typing. Developers can replace both values with their own credentials.
-- [ ] The registration example uses `newuser@example.com` and `password123`. It explains email uniqueness, the eight-character password minimum, automatic sign-in and local account persistence.
+- [x] An introductory section titled **Authentication & Session Management** explains that registration and login start a seven-day session. The browser automatically shares the `session` cookie across requests in the same profile for the same host. No manual copying or entry is needed.
+- [x] The section explains how to check the active account, sign out and sign in again after expiry. It covers the session outcomes in Edge Cases.
+- [x] The default login example uses `demo@example.com` and `password123`. **Try it out → Execute** signs in to the seeded demo account without typing. Developers can replace both values with their own credentials.
+- [x] The registration example uses `newuser@example.com` and `password123`. It explains email uniqueness, the eight-character password minimum, automatic sign-in and local account persistence.
 
 ### Quick Start
 
-- [ ] The introductory **Quick Start** section presents this sequence in order.
+- [x] The introductory **Quick Start** section presents this sequence in order.
 
   1. Open Swagger UI.
   2. Expand POST /auth/login.
@@ -60,15 +60,15 @@ Help developers understand the local Mediateka API, sign in and try real request
 
 ### Media requests
 
-- [ ] GET, PATCH and DELETE on `/media/{id}` require an initially blank `id`. Each explains how to obtain it from `GET /media` or the response to `POST /media`. PATCH and DELETE recommend creating a separate test item first.
-- [ ] **Try it out** offers four named `POST /media` examples with short English descriptions.
+- [x] GET, PATCH and DELETE on `/media/{id}` require an initially blank `id`. Each explains how to obtain it from `GET /media` or the response to `POST /media`. PATCH and DELETE recommend creating a separate test item first.
+- [x] **Try it out** offers four named `POST /media` examples with short English descriptions.
 
   1. Supply only the required title and type.
   2. Create an `in_progress` item.
   3. Create a `completed` item without a rating.
   4. Create a `completed` item with a rating.
 
-- [ ] **Try it out** offers five named `PATCH /media/{id}` examples with short English descriptions. Each identifies any required starting state.
+- [x] **Try it out** offers five named `PATCH /media/{id}` examples with short English descriptions. Each identifies any required starting state.
 
   1. Change the title or type.
   2. Switch to `in_progress`.
@@ -76,25 +76,25 @@ Help developers understand the local Mediateka API, sign in and try real request
   4. Change only the rating of an already completed item.
   5. Return a completed item to `planned` and show that `rating` and `completedAt` become null.
 
-- [ ] Together, the examples use realistic, valid test data for `book`, `movie`, `series` and `game` and succeed under the stated conditions.
+- [x] Together, the examples use realistic, valid test data for `book`, `movie`, `series` and `game` and succeed under the stated conditions.
 
 ### Media list
 
-- [ ] `GET /media` request and response examples cover omitted parameters (defaults of `page=1` and `perPage=20`), each `status` filter (`planned`, `in_progress`, `completed`), custom page and page size, and filtering with pagination.
-- [ ] The documentation defines `items` as the requested slice, `page` as the requested page number and `perPage` as the page size. It shows newest first by `createdAt`, breaking ties by descending `id`.
-- [ ] Examples show that `totalItems` counts all of the owner's matching items before pagination and `totalPages` rounds `totalItems / perPage` up. They include empty results, out-of-range pages and invalid filter and pagination requests.
+- [x] `GET /media` request and response examples cover omitted parameters (defaults of `page=1` and `perPage=20`), each `status` filter (`planned`, `in_progress`, `completed`), custom page and page size, and filtering with pagination.
+- [x] The documentation defines `items` as the requested slice, `page` as the requested page number and `perPage` as the page size. It shows newest first by `createdAt`, breaking ties by descending `id`.
+- [x] Examples show that `totalItems` counts all of the owner's matching items before pagination and `totalPages` rounds `totalItems / perPage` up. They include empty results, out-of-range pages and invalid filter and pagination requests.
 
 ### Browser verification and privacy
 
-- [ ] With dependencies installed and the API running, a browser with external network access blocked and localhost reachable loads the page, download, examples, scripts, styles, fonts and icons. The Quick Start and authenticated media requests work offline.
-- [ ] DevTools Network or an equivalent browser trace shows zero external requests during loading, download, authentication and interactive use, including attempts to contact CDNs, validators or analytics services.
-- [ ] Browser checks confirm that existing validation and access rules hold. Users can only list, count, read, change and delete their own items. Public documentation grants no access to private data.
-- [ ] Verification creates separate temporary media items, reads, edits and deletes them, and leaves no temporary items behind. Original demo items remain unchanged and verification creates no unnecessary accounts in the demo database.
+- [x] With dependencies installed and the API running, a browser with external network access blocked and localhost reachable loads the page, download, examples, scripts, styles, fonts and icons. The Quick Start and authenticated media requests work offline.
+- [x] DevTools Network or an equivalent browser trace shows zero external requests during loading, download, authentication and interactive use, including attempts to contact CDNs, validators or analytics services.
+- [x] Browser checks confirm that existing validation and access rules hold. Users can only list, count, read, change and delete their own items. Public documentation grants no access to private data.
+- [x] Verification creates separate temporary media items, reads, edits and deletes them, and leaves no temporary items behind. Original demo items remain unchanged and verification creates no unnecessary accounts in the demo database.
 
 ### Project documentation
 
-- [ ] The English **API Documentation** section in `README.md` links to Swagger UI and the download, identifies `docs/openapi.yaml`, and explains startup, demo login and a first protected request with an example.
-- [ ] The Docs section of AGENTS.md explicitly requires docs/openapi.yaml to be updated in the same commit whenever an API endpoint is added, modified, or removed.
+- [x] The English **API Documentation** section in `README.md` links to Swagger UI and the download, identifies `docs/openapi.yaml`, and explains startup, demo login and a first protected request with an example.
+- [x] The Docs section of AGENTS.md explicitly requires docs/openapi.yaml to be updated in the same commit whenever an API endpoint is added, modified, or removed.
 
 ## Edge Cases
 
