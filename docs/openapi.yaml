@@ -181,6 +181,10 @@ paths:
       tags: [Media]
       summary: List your media
       description: |
+        Only your items matching both type and status count toward the page and totals.
+        For example, GET /media?type=book&status=completed returns your completed books.
+        If supplied, type accepts one exact lowercase value. Empty values, whitespace, lists,
+        repeated type keys and decoded names starting with `type[` return 400 under errors.type.
         Without sorting, newest first by createdAt, then descending id.
         With sortBy=rating, sort all matching items before pagination. Both directions put unrated items last.
         Equal ratings and unrated items use descending createdAt, then descending id.
@@ -193,6 +197,10 @@ paths:
       security:
         - session: []
       parameters:
+        - name: type
+          in: query
+          description: Filter by one media type. Omit for all types.
+          schema: { $ref: "#/components/schemas/MediaType" }
         - name: status
           in: query
           description: Only include this status. Omit for all statuses.
@@ -365,11 +373,20 @@ paths:
                     totalPages: 2
                     items: []
         "400":
-          description: Invalid sorting, status, page or page size.
+          description: Invalid type, sorting, status, page or page size.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ValidationError" }
               examples:
+                invalidType:
+                  summary: GET /media?type=book&type=movie
+                  value:
+                    message: "type: Use type exactly once with one of: book, movie, series, game"
+                    errors:
+                      type:
+                        [
+                          "Use type exactly once with one of: book, movie, series, game",
+                        ]
                 missingSortBy:
                   value:
                     message: "sortOrder: sortOrder requires sortBy=rating. Use asc or desc"

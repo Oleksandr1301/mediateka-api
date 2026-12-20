@@ -233,3 +233,16 @@ it("documents optional rating sorting and a valid sorted page", () => {
     items: [{ rating: 5 }, { rating: 1 }, { rating: null }],
   });
 });
+
+it("documents the optional media type filter", () => {
+  const list = api.paths?.["/media"]?.get;
+  const parameter = list?.parameters?.find(
+    (p) => "name" in p && p.name === "type",
+  );
+  expect(parameter).toMatchObject({
+    in: "query",
+    schema: { type: "string", enum: ["book", "movie", "series", "game"] },
+  });
+  expect(parameter).not.toHaveProperty("required", true);
+  expect(parameter).not.toHaveProperty("schema.default");
+});

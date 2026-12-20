@@ -496,3 +496,215 @@ describe("GET /media sort validation", () => {
     );
   });
 });
+
+describe("GET /media type filter", () => {
+  const types = ["book", "movie", "series", "game"] as const;
+  const statuses = ["planned", "in_progress", "completed"] as const;
+
+  it("combines each type with every status and ignores unrelated names", async () => {
+    const itemSchema = z.object({
+      id: z.number(),
+      type: z.enum(types),
+      status: z.enum(statuses),
+    });
+    const created: z.infer<typeof itemSchema>[] = [];
+    for (const type of types) {
+      for (const status of statuses) {
+        const res = await agent
+          .post("/media")
+          .send({ title: type, type, status })
+          .expect(201);
+        const { id } = z.object({ id: z.number() }).parse(res.body);
+        created.push({ id, type, status });
+      }
+    }
+
+    const unknown = "types=x&typeId=x&mediaType=x&type%255B%255D=x";
+    await agent
+      .get(`/media?${unknown}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({ totalItems: 12 });
+      });
+    for (const type of types) {
+      const list = await agent
+        .get(`/media?type=${type}&${unknown}`)
+        .expect(200);
+      const expected = created.filter((item) => item.type === type);
+      const { items } = z
+        .object({ items: itemSchema.array() })
+        .parse(list.body);
+      expect(items).toHaveLength(expected.length);
+      expect(new Set(items.map((item) => item.id)).size).toBe(expected.length);
+      expect(items).toEqual(expect.arrayContaining(expected));
+      expect(list.body).toMatchObject({
+        page: 1,
+        perPage: 20,
+        totalItems: 3,
+        totalPages: 1,
+      });
+      for (const status of statuses) {
+        const res = await agent
+          .get(`/media?type=${type}&status=${status}`)
+          .expect(200);
+        expect(res.body).toMatchObject({
+          items: [{ type, status }],
+          totalItems: 1,
+        });
+      }
+    }
+    const planned = await agent.get("/media?status=planned").expect(200);
+    expect(planned.body).toMatchObject({ totalItems: 4 });
+  });
+
+  it("orders only matching items before paging and keeps other owners out of totals", async () => {
+    const { id: userId } = await prisma.user.findFirstOrThrow();
+    const other = await prisma.user.create({
+      data: { email: "other@example.com", passwordHash: "unused" },
+    });
+    const createdAt = new Date();
+    for (const [title, rating] of [
+      ["low", 1],
+      ["first", 5],
+      ["second", 5],
+      ["unrated", null],
+    ] as const) {
+      await prisma.mediaItem.create({
+        data: {
+          userId,
+          title,
+          type: "book",
+          status: "completed",
+          rating,
+          createdAt,
+          completedAt: createdAt,
+        },
+      });
+    }
+    await agent
+      .post("/media")
+      .send({
+        title: "Other type",
+        type: "movie",
+        status: "completed",
+        rating: 4,
+      })
+      .expect(201);
+    await prisma.mediaItem.create({
+      data: {
+        userId: other.id,
+        title: "Private",
+        type: "book",
+        status: "completed",
+        rating: 3,
+        completedAt: createdAt,
+      },
+    });
+    for (const [sort, titles] of [
+      ["", ["unrated", "second", "first", "low"]],
+      ["&sortBy=rating&sortOrder=asc", ["low", "second", "first", "unrated"]],
+      ["&sortBy=rating&sortOrder=desc", ["second", "first", "low", "unrated"]],
+      ["&sortBy=rating", ["second", "first", "low", "unrated"]],
+    ] as const) {
+      for (const page of [1, 2, 3]) {
+        const res = await agent
+          .get(
+            `/media?type=book&status=completed&perPage=2&page=${page}${sort}`,
+          )
+          .expect(200);
+        expect(res.body).toMatchObject({
+          items: titles
+            .slice((page - 1) * 2, page * 2)
+            .map((title) => ({ title })),
+          page,
+          perPage: 2,
+          totalItems: 4,
+          totalPages: 2,
+        });
+      }
+    }
+    await agent.get("/media?type=game&page=4&perPage=3").expect(200, {
+      items: [],
+      page: 4,
+      perPage: 3,
+      totalItems: 0,
+      totalPages: 0,
+    });
+  });
+
+  it("authenticates before validating type", async () => {
+    const url = "/media?type[]=book";
+    await request(app).get(url).expect(401);
+    await request(app)
+      .get(url)
+      .set("Cookie", `session=${crypto.randomUUID()}`)
+      .expect(401);
+    const active = await agent.get("/auth/me").expect(200);
+    const { id: userId } = z.object({ id: z.number() }).parse(active.body);
+    const sessions = await prisma.session.findMany({
+      where: { userId },
+      select: { id: true },
+    });
+    expect(sessions).toHaveLength(1);
+    const expired = await prisma.session.updateMany({
+      where: { id: sessions[0].id, userId },
+      data: { expiresAt: new Date(0) },
+    });
+    expect(expired.count).toBe(1);
+    await agent.get(url).expect(401, { message: "Unauthorized" });
+  });
+
+  const typeMessage =
+    "Use type exactly once with one of: book, movie, series, game";
+  it.each([
+    "type=Book",
+    "type=BOOK",
+    "type=music",
+    "type=books",
+    "type=",
+    "type=%20%20",
+    "type=%20book",
+    "type=book%20",
+    "type=book,movie",
+    "type=book&type=movie",
+    "type=book&type=book",
+    "type=book&type=",
+    "type[]=book",
+    "type[]=book&type[]=movie",
+    "type[0]=book",
+    "type[name]=movie",
+    "type=game&type[name]=movie",
+    "type[=book",
+    "type[name=movie",
+    "type[]=book&type[=game",
+    "type%5Bfilter%5D%5Bname%5D=series",
+    "type=book&type%5B%5D=movie",
+    "type=bad&type[]=movie&type[name]=game",
+  ])("reports one type error for %s", async (query) => {
+    await agent.get("/media?" + query).expect(400, {
+      message: `type: ${typeMessage}`,
+      errors: { type: [typeMessage] },
+    });
+  });
+
+  it.each([
+    ["type=books", "status=unknown&page=0"],
+    ["type[]=book", "sortOrder=asc"],
+    ["type[=game", "sortOrder=up&perPage=101"],
+    ["type=", "sortBy=title&sortOrder=up"],
+  ])("keeps every error alongside %s and %s", async (type, query) => {
+    const validation = z.object({
+      message: z.string(),
+      errors: z.record(z.string(), z.array(z.string())),
+    });
+    const original = validation.parse(
+      (await agent.get("/media?" + query).expect(400)).body,
+    );
+    const result = validation.parse(
+      (await agent.get(`/media?${type}&${query}`).expect(400)).body,
+    );
+    expect(result.errors).toEqual({ ...original.errors, type: [typeMessage] });
+    const [field, messages] = Object.entries(result.errors)[0];
+    expect(result.message).toBe(`${field}: ${messages[0]}`);
+  });
+});

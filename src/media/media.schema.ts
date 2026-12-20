@@ -28,8 +28,13 @@ export const updateMediaSchema = z
     when: (payload) => payload.issues.length === 0,
   });
 
-export const listMediaQuerySchema = z
+const listQuery = z
   .object({
+    type: z
+      .enum(mediaTypeSchema.enum, {
+        error: `Use type exactly once with one of: ${mediaTypeSchema.options.join(", ")}`,
+      })
+      .optional(),
     status: mediaStatusSchema.optional(),
     sortBy: z
       .literal("rating", { error: "Use sortBy=rating exactly once" })
@@ -51,6 +56,19 @@ export const listMediaQuerySchema = z
       when: ({ value }) => typeof value === "object" && value !== null,
     },
   );
+
+export const listMediaQuerySchema = z.preprocess((query) => {
+  // Express already decoded the keys. Route all bracket forms through one
+  // invalid type value so the other fields still report their own errors.
+  if (
+    query &&
+    typeof query === "object" &&
+    Object.keys(query).some((key) => key.startsWith("type["))
+  ) {
+    return { ...query, type: null };
+  }
+  return query;
+}, listQuery);
 
 export const mediaIdParamsSchema = z.object({
   id: z.coerce.number().int().min(1).max(2147483647),
