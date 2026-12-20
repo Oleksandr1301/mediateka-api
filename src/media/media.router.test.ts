@@ -1,3 +1,4 @@
+import { z } from "zod";
 import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { app } from "../app.ts";
@@ -205,5 +206,293 @@ describe("another user's items", () => {
       items: [{ title: "Dune" }],
       totalItems: 1,
     });
+  });
+});
+
+describe("GET /media rating order", () => {
+  const pageBody = z.object({
+    items: z.array(z.record(z.string(), z.unknown())),
+    totalItems: z.number(),
+  });
+
+  async function createList() {
+    const { id: userId } = await prisma.user.findFirstOrThrow();
+    // Insert out of timestamp order so descending id alone cannot pass.
+    const rows = [
+      ["older four", 4, 1],
+      ["first four", 4, 3],
+      ["second four", 4, 3],
+      ["later id four", 4, 2],
+      ["one", 1, 5],
+      ["five", 5, 4],
+      ["two", 2, 6],
+      ["three", 3, 7],
+      ["unrated", null, 9],
+      ["planned", null, 9],
+      ["in_progress", null, 8],
+    ] as const;
+    for (const [title, rating, day] of rows) {
+      const createdAt = new Date(Date.UTC(2026, 0, day));
+      const status =
+        title === "planned" || title === "in_progress" ? title : "completed";
+      await prisma.mediaItem.create({
+        data: {
+          userId,
+          title,
+          rating,
+          status,
+          type: "book",
+          createdAt,
+          completedAt: status === "completed" ? createdAt : null,
+        },
+      });
+    }
+  }
+
+  const fours = ["second four", "first four", "later id four", "older four"];
+  const unrated = ["planned", "unrated", "in_progress"];
+  const newest = [...unrated, "three", "two", "one", "five", ...fours];
+  const orders = {
+    asc: ["one", "two", "three", ...fours, "five", ...unrated],
+    desc: ["five", ...fours, "three", "two", "one", ...unrated],
+  };
+
+  it("keeps the default page and item shape before and after sorting", async () => {
+    await createList();
+    const before = await agent.get("/media").expect(200);
+    expect(before.body).toEqual({
+      items: newest.map((title): unknown => expect.objectContaining({ title })),
+      page: 1,
+      perPage: 20,
+      totalItems: 11,
+      totalPages: 1,
+    });
+    expect(Object.keys(pageBody.parse(before.body).items[0]).sort()).toEqual([
+      "completedAt",
+      "createdAt",
+      "id",
+      "rating",
+      "status",
+      "title",
+      "type",
+      "updatedAt",
+    ]);
+    await agent.get("/media?sortBy=rating").expect(200);
+    const after = await agent.get("/media").expect(200);
+    expect(after.body).toEqual(before.body);
+  });
+
+  it("defaults to descending when only rating is selected", async () => {
+    await createList();
+    const implicit = await agent.get("/media?sortBy=rating").expect(200);
+    const explicit = await agent
+      .get("/media?sortBy=rating&sortOrder=desc")
+      .expect(200);
+    expect(pageBody.parse(implicit.body).items).toMatchObject(
+      orders.desc.map((title) => ({ title })),
+    );
+    expect(implicit.body).toEqual(explicit.body);
+  });
+
+  for (const direction of ["asc", "desc"] as const) {
+    const url = `/media?sortBy=rating&sortOrder=${direction}`;
+    it(`orders ties and unrated items across pages in ${direction} order`, async () => {
+      await createList();
+      const expected = orders[direction];
+      const all = await agent.get(url).expect(200);
+      const { items } = pageBody.parse(all.body);
+      expect(items).toMatchObject(expected.map((title) => ({ title })));
+      for (let page = 1; page <= 6; page++) {
+        const res = await agent
+          .get(`${url}&page=${page}&perPage=2`)
+          .expect(200);
+        expect(res.body).toEqual({
+          items: items.slice((page - 1) * 2, page * 2),
+          page,
+          perPage: 2,
+          totalItems: 11,
+          totalPages: 6,
+        });
+      }
+    });
+
+    it(`isolates both owners and status totals in ${direction} order`, async () => {
+      await createList();
+      const other = request.agent(app);
+      await other
+        .post("/auth/register")
+        .send({ email: "second@example.com", password: crypto.randomUUID() })
+        .expect(201);
+      const foreign = await other
+        .post("/media")
+        .send({
+          title: "Foreign",
+          type: "movie",
+          status: "completed",
+          rating: 5,
+        })
+        .expect(201);
+      const own = await other
+        .get(url + "&status=completed&perPage=2")
+        .expect(200);
+      expect(own.body).toMatchObject({
+        items: [foreign.body],
+        totalItems: 1,
+        totalPages: 1,
+      });
+      const all = await agent.get(url).expect(200);
+      expect(pageBody.parse(all.body).items).toMatchObject(
+        orders[direction].map((title) => ({ title })),
+      );
+      expect(all.body).toHaveProperty("totalItems", 11);
+      for (const status of ["planned", "in_progress", "completed"]) {
+        const expected = orders[direction].filter((title) =>
+          status === "completed"
+            ? title !== "planned" && title !== "in_progress"
+            : title === status,
+        );
+        const res = await agent.get(url + "&status=" + status).expect(200);
+        expect(res.body).toMatchObject({
+          items: expected.map((title) => ({ title, status })),
+          totalItems: expected.length,
+        });
+      }
+      const last = await agent
+        .get(url + "&status=completed&page=5&perPage=2")
+        .expect(200);
+      expect(last.body).toMatchObject({
+        items: [{ title: "unrated" }],
+        totalItems: 9,
+        totalPages: 5,
+      });
+    });
+  }
+
+  it("returns empty pages with the requested pagination and filtered totals", async () => {
+    const url = "/media?sortBy=rating&status=completed&page=6&perPage=2";
+    const empty = await agent.get(url).expect(200);
+    expect(empty.body).toEqual({
+      items: [],
+      page: 6,
+      perPage: 2,
+      totalItems: 0,
+      totalPages: 0,
+    });
+    await createList();
+    const past = await agent.get(url).expect(200);
+    expect(past.body).toEqual({
+      items: [],
+      page: 6,
+      perPage: 2,
+      totalItems: 9,
+      totalPages: 5,
+    });
+  });
+});
+
+describe("GET /media sort validation", () => {
+  const validation = z.object({
+    message: z.string(),
+    errors: z.record(z.string(), z.array(z.string())),
+  });
+  it("rejects missing, invalid and expired sessions before sorting validation", async () => {
+    const url = "/media?sortBy=invalid";
+    await request(app).get(url).expect(401);
+    await request(app)
+      .get(url)
+      .set("Cookie", `session=${crypto.randomUUID()}`)
+      .expect(401);
+    const active = await agent.get("/auth/me").expect(200);
+    const { id: userId } = z.object({ id: z.number() }).parse(active.body);
+    const sessions = await prisma.session.findMany({
+      where: { userId },
+      select: { id: true },
+    });
+    expect(sessions).toHaveLength(1);
+    const expired = await prisma.session.updateMany({
+      where: { id: sessions[0].id, userId },
+      data: { expiresAt: new Date(0) },
+    });
+    expect(expired.count).toBe(1);
+    await agent.get(url).expect(401, { message: "Unauthorized" });
+  });
+
+  it.each([
+    ["sortBy", "title"],
+    ["sortBy", "Rating"],
+    ["sortBy", "RATING"],
+    ["sortBy", ""],
+    ["sortBy", "%20%20"],
+    ["sortBy", "%20rating"],
+    ["sortBy", "rating%20"],
+    ["sortBy", "rating&sortBy=rating"],
+    ["sortBy", "rating&sortBy=title"],
+    ["sortOrder", "up"],
+    ["sortOrder", "ASC"],
+    ["sortOrder", "Desc"],
+    ["sortOrder", ""],
+    ["sortOrder", "%20"],
+    ["sortOrder", "%20asc"],
+    ["sortOrder", "desc%20"],
+    ["sortOrder", "asc&sortOrder=asc"],
+    ["sortOrder", "asc&sortOrder=desc"],
+  ])("rejects %s=%s with allowed values", async (field, value) => {
+    const prefix = field === "sortOrder" ? "sortBy=rating&" : "";
+    const res = await agent
+      .get(`/media?${prefix}${field}=${value}`)
+      .expect(400);
+    const error = validation.parse(res.body);
+    expect(error.message).toContain(field);
+    const messages = error.errors[field];
+    expect(messages).toEqual([
+      expect.stringMatching(field === "sortBy" ? /rating/ : /asc.*desc/),
+    ]);
+  });
+
+  it.each(["asc", "desc"])("requires sortBy for %s", async (order) => {
+    const res = await agent.get("/media?sortOrder=" + order).expect(400);
+    const error = validation.parse(res.body);
+    expect(error.message).toContain("sortBy");
+    expect(error.errors.sortOrder).toEqual([
+      expect.stringMatching(/sortBy.*rating/),
+    ]);
+  });
+
+  it.each([
+    [
+      "sortOrder=desc&status=unknown",
+      "status",
+      /planned.*in_progress.*completed/,
+    ],
+    ["sortOrder=up", "sortOrder", /asc.*desc/],
+    ["sortOrder=", "sortOrder", /asc.*desc/],
+    ["sortOrder=asc&sortOrder=desc", "sortOrder", /asc.*desc/],
+    ["sortOrder=asc&page=0", "page", />=1/],
+    ["sortOrder=desc&perPage=101", "perPage", /<=100/],
+  ] as const)(
+    "reports missing sortBy alongside errors in %s",
+    async (query, field, reason) => {
+      const res = await agent.get("/media?" + query).expect(400);
+      const { message, errors } = validation.parse(res.body);
+      expect(message).toBe(`${field}: ${errors[field][0]}`);
+      expect(errors[field][0]).toMatch(reason);
+      expect(errors.sortOrder).toEqual(
+        expect.arrayContaining([expect.stringContaining("sortBy=rating")]),
+      );
+    },
+  );
+
+  it.each([
+    "status=unknown",
+    "page=0",
+    "page=1.5",
+    "perPage=0",
+    "perPage=101",
+    "perPage=2.5",
+  ])("preserves validation of %s", async (query) => {
+    const res = await agent.get("/media?sortBy=rating&" + query).expect(400);
+    expect(validation.parse(res.body).errors).toHaveProperty(
+      query.split("=")[0],
+    );
   });
 });

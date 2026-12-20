@@ -181,9 +181,15 @@ paths:
       tags: [Media]
       summary: List your media
       description: |
-        Newest first by createdAt, then descending id. An empty list has zero totals. Pages past the last return no items and keep the filtered totals.
+        Without sorting, newest first by createdAt, then descending id.
+        With sortBy=rating, sort all matching items before pagination. Both directions put unrated items last.
+        Equal ratings and unrated items use descending createdAt, then descending id.
+        Use each sort parameter at most once. Values are case-sensitive and must contain no whitespace.
+        Empty or repeated values and sortOrder without sortBy return 400.
+        If sortOrder is present without sortBy, errors.sortOrder explains the dependency even when other values are invalid.
+        An empty list has zero totals. Pages past the last return no items and keep the filtered totals.
 
-        Invalid examples (400): GET /media?page=0, GET /media?perPage=101, GET /media?status=other.
+        Invalid examples (400): GET /media?sortBy=title, GET /media?sortOrder=asc, GET /media?page=0, GET /media?perPage=101, GET /media?status=other.
       security:
         - session: []
       parameters:
@@ -191,6 +197,14 @@ paths:
           in: query
           description: Only include this status. Omit for all statuses.
           schema: { $ref: "#/components/schemas/Status" }
+        - name: sortBy
+          in: query
+          description: Sort by rating. Omit both sorting parameters for newest first.
+          schema: { type: string, enum: [rating] }
+        - name: sortOrder
+          in: query
+          description: Requires sortBy=rating. Use asc for lowest first or desc for highest first. Defaults to desc only when sorting by rating.
+          schema: { type: string, enum: [asc, desc] }
         - name: page
           in: query
           description: Page number starting at one.
@@ -220,6 +234,38 @@ paths:
                         status: planned
                         rating: null
                         completedAt: null
+                        createdAt: "2026-01-03T10:00:00.000Z"
+                        updatedAt: "2026-01-03T10:00:00.000Z"
+                byRating:
+                  summary: GET /media?sortBy=rating&sortOrder=desc
+                  value:
+                    page: 1
+                    perPage: 20
+                    totalItems: 3
+                    totalPages: 1
+                    items:
+                      - id: 1
+                        title: Arrival
+                        type: movie
+                        status: completed
+                        rating: 5
+                        completedAt: "2026-01-01T10:00:00.000Z"
+                        createdAt: "2026-01-01T10:00:00.000Z"
+                        updatedAt: "2026-01-01T10:00:00.000Z"
+                      - id: 2
+                        title: Solaris
+                        type: movie
+                        status: completed
+                        rating: 1
+                        completedAt: "2026-01-02T10:00:00.000Z"
+                        createdAt: "2026-01-02T10:00:00.000Z"
+                        updatedAt: "2026-01-02T10:00:00.000Z"
+                      - id: 3
+                        title: Moon
+                        type: movie
+                        status: completed
+                        rating: null
+                        completedAt: "2026-01-03T10:00:00.000Z"
                         createdAt: "2026-01-03T10:00:00.000Z"
                         updatedAt: "2026-01-03T10:00:00.000Z"
                 planned:
@@ -319,11 +365,36 @@ paths:
                     totalPages: 2
                     items: []
         "400":
-          description: Invalid status, page or page size.
+          description: Invalid sorting, status, page or page size.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ValidationError" }
               examples:
+                missingSortBy:
+                  value:
+                    message: "sortOrder: sortOrder requires sortBy=rating. Use asc or desc"
+                    errors:
+                      sortOrder:
+                        ["sortOrder requires sortBy=rating. Use asc or desc"]
+                invalidOrderWithoutField:
+                  summary: GET /media?sortOrder=up
+                  value:
+                    message: "sortOrder: Use sortOrder=asc or sortOrder=desc exactly once"
+                    errors:
+                      sortOrder:
+                        - "Use sortOrder=asc or sortOrder=desc exactly once"
+                        - "sortOrder requires sortBy=rating. Use asc or desc"
+                invalidSortBy:
+                  value:
+                    message: "sortBy: Use sortBy=rating exactly once"
+                    errors:
+                      sortBy: ["Use sortBy=rating exactly once"]
+                invalidSortOrder:
+                  value:
+                    message: "sortOrder: Use sortOrder=asc or sortOrder=desc exactly once"
+                    errors:
+                      sortOrder:
+                        ["Use sortOrder=asc or sortOrder=desc exactly once"]
                 page:
                   value:
                     message: "page: Too small: expected number to be >=1"

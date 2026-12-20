@@ -201,3 +201,35 @@ it("accepts all five edits with their documented starting states", () => {
     applyCompletionRule(current, input, now);
   }
 });
+
+it("documents optional rating sorting and a valid sorted page", () => {
+  const list = api.paths?.["/media"]?.get;
+  for (const [name, values] of [
+    ["sortBy", ["rating"]],
+    ["sortOrder", ["asc", "desc"]],
+  ] as const) {
+    const parameter = list?.parameters?.find(
+      (p) => "name" in p && p.name === name,
+    );
+    expect(parameter).toMatchObject({
+      in: "query",
+      schema: { type: "string", enum: values },
+    });
+    expect(parameter).not.toHaveProperty("required", true);
+    expect(parameter).not.toHaveProperty("schema.default");
+  }
+  const page = body.parse(list?.responses[200]).content["application/json"];
+  const example = page.examples?.byRating?.value;
+  const pageValidator = new Ajv({ nullable: true });
+  pageValidator.addFormat(
+    "date-time",
+    (value: string) => z.iso.datetime().safeParse(value).success,
+  );
+  const validate = pageValidator.compile(page.schema);
+  expect(validate(example), pageValidator.errorsText(validate.errors)).toBe(
+    true,
+  );
+  expect(example).toMatchObject({
+    items: [{ rating: 5 }, { rating: 1 }, { rating: null }],
+  });
+});
